@@ -43,7 +43,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     historyModal: document.getElementById("historyModal"),
     modalTitle: document.getElementById("modalTitle"),
     modalTimeline: document.getElementById("modalTimeline"),
-    btnCloseModal: document.getElementById("btnCloseModal")
+    btnCloseModal: document.getElementById("btnCloseModal"),
+
+    btnToggleBot: document.getElementById("btnToggleBot"),
+    botPanel: document.getElementById("botPanel"),
+    btnCloseBot: document.getElementById("btnCloseBot"),
+    botTabChat: document.getElementById("botTabChat"),
+    botTabEvents: document.getElementById("botTabEvents"),
+    botMessages: document.getElementById("botMessages"),
+    botEventsList: document.getElementById("botEventsList"),
+    botChipsBar: document.getElementById("botChipsBar"),
+    botForm: document.getElementById("botForm"),
+    botInput: document.getElementById("botInput")
   };
 
   let selectedHora = "";
@@ -508,6 +519,141 @@ document.addEventListener("DOMContentLoaded", async () => {
   els.btnCloseModal.addEventListener("click", () => els.historyModal.classList.add("hidden"));
   els.historyModal.addEventListener("click", (e) => {
     if (e.target === els.historyModal) els.historyModal.classList.add("hidden");
+  });
+
+  // Agente MS: reglas de negocio y registro de eventos en vivo
+  const sessionEvents = [];
+
+  function recordAgentEvent(type, detail) {
+    const entry = {
+      time: new Date().toLocaleTimeString("es-CO", { hour12: false }),
+      type,
+      detail
+    };
+    sessionEvents.unshift(entry);
+    renderAgentEvents();
+  }
+
+  function renderAgentEvents() {
+    if (!els.botEventsList) return;
+    if (!sessionEvents.length) {
+      els.botEventsList.innerHTML = `<p class="text-slate-400 text-center py-4">Aún no se han registrado eventos en esta sesión.</p>`;
+      return;
+    }
+    els.botEventsList.innerHTML = "";
+    sessionEvents.slice(0, 20).forEach((ev) => {
+      const item = document.createElement("div");
+      item.className = "p-2.5 rounded-xl bg-white border border-slate-200 space-y-0.5";
+      item.innerHTML = `
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-bold text-teal-800">${ev.type}</span>
+          <span class="text-slate-400">${ev.time}</span>
+        </div>
+        <p class="text-slate-700">${ev.detail}</p>
+      `;
+      els.botEventsList.appendChild(item);
+    });
+  }
+
+  function switchBotTab(tab) {
+    if (!els.botMessages || !els.botEventsList) return;
+    const isChat = tab === "chat";
+    els.botMessages.classList.toggle("hidden", !isChat);
+    els.botChipsBar?.classList.toggle("hidden", !isChat);
+    els.botForm?.classList.toggle("hidden", !isChat);
+    els.botEventsList.classList.toggle("hidden", isChat);
+
+    if (els.botTabChat) {
+      els.botTabChat.className = isChat
+        ? "flex-1 py-2 bg-white text-teal-900 cursor-pointer"
+        : "flex-1 py-2 text-slate-500 hover:text-slate-700 cursor-pointer";
+    }
+    if (els.botTabEvents) {
+      els.botTabEvents.className = !isChat
+        ? "flex-1 py-2 bg-white text-teal-900 cursor-pointer"
+        : "flex-1 py-2 text-slate-500 hover:text-slate-700 cursor-pointer";
+    }
+  }
+
+  function appendBotMessage(text, fromUser = false) {
+    if (!els.botMessages) return;
+    const bubble = document.createElement("div");
+    bubble.className = fromUser
+      ? "ml-auto bg-teal-700 text-white rounded-xl p-2.5 max-w-[85%]"
+      : "bg-white border border-slate-200 text-slate-700 rounded-xl p-2.5 max-w-[90%]";
+    bubble.textContent = text;
+    els.botMessages.appendChild(bubble);
+    els.botMessages.scrollTop = els.botMessages.scrollHeight;
+  }
+
+  function responderAgente(rawText) {
+    const q = String(rawText || "").toLowerCase();
+    const especialidades = MEDISYS_CONFIG.ESPECIALIDADES.map((e) => e.nombre).join(", ");
+
+    if (q.includes("regla") || q.includes("horario") || q.includes("duplic")) {
+      return "Reglas activas: no se permiten fechas pasadas, un bloque horario reservado en estado Pendiente o Confirmada queda bloqueado para esa especialidad y fecha, y cada cambio se audita en historial_citas.";
+    }
+    if (q.includes("estado") || q.includes("cancel") || q.includes("confirm") || q.includes("atend")) {
+      return "Estados válidos: Pendiente → Confirmada → Atendida (o Cancelada). Las citas Atendidas o Canceladas son terminales y no admiten más cambios.";
+    }
+    if (q.includes("especialidad")) {
+      return `Especialidades configuradas: ${especialidades}.`;
+    }
+    if (q.includes("rol") || q.includes("admin") || q.includes("medico") || q.includes("médico") || q.includes("paciente")) {
+      return "Roles: Paciente (agenda y cancela citas), Médico (gestiona agenda de su especialidad) y Administrador (ve KPIs, filtra y gestiona todas las citas).";
+    }
+    if (q.includes("evento") || q.includes("ultimo") || q.includes("último")) {
+      if (!sessionEvents.length) return "Todavía no hay eventos registrados en esta sesión.";
+      const last = sessionEvents[0];
+      return `Último evento (${last.time}) [${last.type}]: ${last.detail}`;
+    }
+    return "Consulta disponible sobre: reglas de citas, estados, especialidades, roles o último evento registrado.";
+  }
+
+  const _origCreateCita = MediSysStore.createCita;
+  MediSysStore.createCita = async (payload) => {
+    const res = await _origCreateCita(payload);
+    if (res.ok && res.cita) {
+      recordAgentEvent("CITA_CREADA", `Cita ${res.cita.codigo} (${res.cita.especialidadNombre}) el ${res.cita.fecha} a las ${res.cita.hora}.`);
+    }
+    return res;
+  };
+
+  const _origTransition = MediSysStore.transitionState;
+  MediSysStore.transitionState = async (citaId, nuevoEstado, actor, observacion) => {
+    const res = await _origTransition(citaId, nuevoEstado, actor, observacion);
+    if (res.ok) {
+      recordAgentEvent("ESTADO_ACTUALIZADO", `Cita ID ${citaId} → ${nuevoEstado} por ${actor}.`);
+    }
+    return res;
+  };
+
+  els.btnToggleBot?.addEventListener("click", () => {
+    els.botPanel?.classList.toggle("hidden");
+  });
+  els.btnCloseBot?.addEventListener("click", () => {
+    els.botPanel?.classList.add("hidden");
+  });
+  els.botTabChat?.addEventListener("click", () => switchBotTab("chat"));
+  els.botTabEvents?.addEventListener("click", () => switchBotTab("events"));
+
+  document.querySelectorAll(".bot-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const topic = chip.dataset.botQ || chip.textContent;
+      els.botPanel?.classList.remove("hidden");
+      switchBotTab("chat");
+      appendBotMessage(chip.textContent.trim(), true);
+      appendBotMessage(responderAgente(topic), false);
+    });
+  });
+
+  els.botForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const texto = els.botInput?.value.trim() || "";
+    if (!texto) return;
+    appendBotMessage(texto, true);
+    appendBotMessage(responderAgente(texto), false);
+    els.botInput.value = "";
   });
 
   await renderWorkspace();
