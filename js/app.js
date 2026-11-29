@@ -1,499 +1,498 @@
-(() => {
-  let alertTimeout = null;
-
+document.addEventListener("DOMContentLoaded", async () => {
   const els = {
-    banner: document.getElementById("banner-alerta"),
-    headerSessionBar: document.getElementById("header-session-bar"),
-    sessionUserName: document.getElementById("session-user-name"),
-    sessionUserRole: document.getElementById("session-user-role"),
-    btnLogout: document.getElementById("btn-logout"),
-    navButtons: document.querySelectorAll(".nav-btn"),
+    alertBox: document.getElementById("alertBox"),
+    sessionBar: document.getElementById("sessionBar"),
+    sessionUserName: document.getElementById("sessionUserName"),
+    sessionUserRole: document.getElementById("sessionUserRole"),
+    btnLogout: document.getElementById("btnLogout"),
 
-    vistaAuth: document.getElementById("vista-auth"),
-    authTabLogin: document.getElementById("auth-tab-login"),
-    authTabRegister: document.getElementById("auth-tab-register"),
-    formLogin: document.getElementById("form-login"),
-    loginRol: document.getElementById("login-rol"),
-    loginDocumento: document.getElementById("login-documento"),
-    loginPassword: document.getElementById("login-password"),
-    formRegister: document.getElementById("form-register"),
-    regNombre: document.getElementById("reg-nombre"),
-    regDocumento: document.getElementById("reg-documento"),
-    regTelefono: document.getElementById("reg-telefono"),
-    regPassword: document.getElementById("reg-password"),
+    authSection: document.getElementById("authSection"),
+    tabLogin: document.getElementById("tabLogin"),
+    tabRegister: document.getElementById("tabRegister"),
+    loginForm: document.getElementById("loginForm"),
+    loginDocumento: document.getElementById("loginDocumento"),
+    loginPassword: document.getElementById("loginPassword"),
+    registerForm: document.getElementById("registerForm"),
+    regDocumento: document.getElementById("regDocumento"),
+    regNombre: document.getElementById("regNombre"),
+    regTelefono: document.getElementById("regTelefono"),
+    regPassword: document.getElementById("regPassword"),
 
-    vistas: {
-      agendar: document.getElementById("vista-agendar"),
-      consultar: document.getElementById("vista-consultar"),
-      medico: document.getElementById("vista-medico"),
-      admin: document.getElementById("vista-admin")
-    },
+    appSection: document.getElementById("appSection"),
+    roleNav: document.getElementById("roleNav"),
+    viewPaciente: document.getElementById("viewPaciente"),
+    viewMedico: document.getElementById("viewMedico"),
+    viewAdmin: document.getElementById("viewAdmin"),
 
-    formAgendar: document.getElementById("form-agendar"),
-    selEspecialidad: document.getElementById("ag-especialidad"),
-    inputFecha: document.getElementById("ag-fecha"),
-    rangoInfo: document.getElementById("ag-rango-info"),
-    resumenCupos: document.getElementById("ag-resumen-cupos"),
-    gridHorarios: document.getElementById("grid-horarios"),
-    inputHora: document.getElementById("ag-hora"),
-    agNombreReadonly: document.getElementById("ag-nombre-readonly"),
-    agDocReadonly: document.getElementById("ag-doc-readonly"),
-    comprobanteBox: document.getElementById("comprobante-box"),
-    compCodigo: document.getElementById("comp-codigo"),
-    compDetalle: document.getElementById("comp-detalle"),
-    compEstado: document.getElementById("comp-estado"),
+    bookingForm: document.getElementById("bookingForm"),
+    especialidadSelect: document.getElementById("especialidadSelect"),
+    fechaInput: document.getElementById("fechaInput"),
+    slotsGrid: document.getElementById("slotsGrid"),
+    pacienteCitasLista: document.getElementById("pacienteCitasLista"),
 
-    misCitasLista: document.getElementById("mis-citas-lista"),
-    medicoSubtitulo: document.getElementById("medico-subtitulo"),
-    medicoCitasLista: document.getElementById("medico-citas-lista"),
+    medicoSubtitulo: document.getElementById("medicoSubtitulo"),
+    medicoCitasLista: document.getElementById("medicoCitasLista"),
 
-    filtroEstado: document.getElementById("filtro-estado"),
-    metricasAdmin: document.getElementById("metricas-admin"),
-    adminTablaCuerpo: document.getElementById("admin-tabla-cuerpo")
+    kpiGrid: document.getElementById("kpiGrid"),
+    adminFiltroEstado: document.getElementById("adminFiltroEstado"),
+    adminCitasBody: document.getElementById("adminCitasBody"),
+
+    historyModal: document.getElementById("historyModal"),
+    modalTitle: document.getElementById("modalTitle"),
+    modalTimeline: document.getElementById("modalTimeline"),
+    btnCloseModal: document.getElementById("btnCloseModal")
   };
 
-  function getCitaPacienteNombre(cita) {
-    return cita?.paciente?.nombre || cita?.pacienteNombre || cita?.nombrePaciente || "Paciente";
-  }
-
-  function getCitaDocumento(cita) {
-    return MediSysValidators.normalizeDocument(cita?.documento || cita?.docPaciente || "");
-  }
+  let selectedHora = "";
+  let alertTimer = null;
 
   function showAlert(message, type = "info") {
-    if (!els.banner) return;
-    if (alertTimeout) clearTimeout(alertTimeout);
-
-    els.banner.classList.remove("hidden", "vista-salida");
-    els.banner.className =
-      "mb-6 p-4 rounded-xl border text-sm font-medium vista-animada " +
-      (type === "error"
-        ? "bg-rose-50 border-rose-200 text-rose-800"
-        : type === "success"
-        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-        : "bg-sky-50 border-sky-200 text-sky-800");
-
-    els.banner.textContent = message;
-
-    alertTimeout = setTimeout(() => {
-      hideAlert();
-    }, 4500);
+    clearTimeout(alertTimer);
+    const styles = {
+      success: "bg-emerald-50 border-emerald-300 text-emerald-900",
+      error: "bg-rose-50 border-rose-300 text-rose-900",
+      info: "bg-teal-50 border-teal-300 text-teal-900"
+    };
+    els.alertBox.className = `mb-6 p-4 rounded-xl border text-sm font-medium ${styles[type] || styles.info}`;
+    els.alertBox.textContent = message;
+    els.alertBox.classList.remove("hidden");
+    alertTimer = setTimeout(() => els.alertBox.classList.add("hidden"), 5000);
   }
 
-  function hideAlert() {
-    if (!els.banner || els.banner.classList.contains("hidden")) return;
-    els.banner.classList.remove("vista-animada");
-    els.banner.classList.add("vista-salida");
-    setTimeout(() => {
-      if (els.banner.classList.contains("vista-salida")) {
-        els.banner.classList.add("hidden");
-        els.banner.classList.remove("vista-salida");
-      }
-    }, 220);
-  }
-
-  function applyBadge(badgeEl, estado) {
-    if (!badgeEl) return;
-    badgeEl.className = "badge";
+  function badgeClass(estado) {
     const map = {
-      Pendiente: "badge--pendiente",
-      Confirmada: "badge--confirmada",
-      Atendida: "badge--atendida",
-      Cancelada: "badge--cancelada"
+      Pendiente: "bg-amber-100 text-amber-800 border-amber-200",
+      Confirmada: "bg-sky-100 text-sky-800 border-sky-200",
+      Atendida: "bg-emerald-100 text-emerald-800 border-emerald-200",
+      Cancelada: "bg-rose-100 text-rose-800 border-rose-200"
     };
-    badgeEl.classList.add(map[estado] || "badge--pendiente");
-    badgeEl.textContent = estado;
+    return map[estado] || "bg-slate-100 text-slate-700";
   }
 
-  function toggleAuthMode(mode) {
-    hideAlert();
+  function switchAuthTab(mode) {
     const isLogin = mode === "login";
-    els.formLogin.classList.toggle("hidden", !isLogin);
-    els.formRegister.classList.toggle("hidden", isLogin);
+    els.loginForm.classList.toggle("hidden", !isLogin);
+    els.registerForm.classList.toggle("hidden", isLogin);
 
-    els.authTabLogin.className = isLogin
-      ? "py-2 rounded-lg bg-white text-teal-800 shadow-sm cursor-pointer"
-      : "py-2 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer";
+    els.tabLogin.className = isLogin
+      ? "flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-teal-900 shadow-sm cursor-pointer"
+      : "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-700 cursor-pointer";
 
-    els.authTabRegister.className = !isLogin
-      ? "py-2 rounded-lg bg-white text-teal-800 shadow-sm cursor-pointer"
-      : "py-2 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer";
+    els.tabRegister.className = !isLogin
+      ? "flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-teal-900 shadow-sm cursor-pointer"
+      : "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-700 cursor-pointer";
   }
 
-  function defaultTabForRole(role) {
-    if (role === "ADMIN") return "admin";
-    if (role === "MEDICO") return "medico";
-    return "agendar";
-  }
-
-  function syncUIWithSession() {
-    const session = MediSysAuth.getSession();
-    els.vistaAuth.classList.add("hidden");
-    Object.values(els.vistas).forEach((sec) => sec.classList.add("hidden"));
-
-    if (!session) {
-      els.headerSessionBar.classList.add("hidden");
-      els.vistaAuth.classList.remove("hidden");
-      return;
-    }
-
-    els.headerSessionBar.classList.remove("hidden");
-    els.sessionUserName.textContent = session.nombre;
-    const roleLabel =
-      session.role === "ADMIN" ? "Administrador" :
-      session.role === "MEDICO" ? `Médico · ${session.especialidadNombre || ""}` :
-      `Paciente · Doc ${session.documento}`;
-    els.sessionUserRole.textContent = roleLabel;
-
-    els.navButtons.forEach((btn) => {
-      btn.classList.toggle("hidden", btn.dataset.role !== session.role);
-    });
-
-    if (session.role === "PACIENTE") {
-      els.agNombreReadonly.value = session.nombre;
-      els.agDocReadonly.value = `CC ${session.documento} · Tel: ${session.telefono}`;
-    }
-
-    switchTab(defaultTabForRole(session.role));
-  }
-
-  function switchTab(tabName) {
-    const session = MediSysAuth.getSession();
-    if (!session) return syncUIWithSession();
-
-    const allowedTabsByRole = {
-      PACIENTE: ["agendar", "consultar"],
-      MEDICO: ["medico"],
-      ADMIN: ["admin"]
-    };
-    const allowed = allowedTabsByRole[session.role] || [];
-    if (!allowed.includes(tabName)) {
-      tabName = defaultTabForRole(session.role);
-    }
-
-    Object.entries(els.vistas).forEach(([k, sec]) => {
-      const visible = k === tabName;
-      sec.classList.toggle("hidden", !visible);
-      if (visible) {
-        sec.classList.remove("vista-animada");
-        void sec.offsetWidth;
-        sec.classList.add("vista-animada");
-      }
-    });
-
-    els.navButtons.forEach((b) => b.classList.toggle("nav-btn--active", b.dataset.tab === tabName));
-
-    if (tabName === "agendar") renderHorarios();
-    if (tabName === "consultar") renderMisCitas();
-    if (tabName === "medico") renderMedico();
-    if (tabName === "admin") renderAdmin();
-  }
-
-  function initEspecialidades() {
-    els.selEspecialidad.innerHTML = '<option value="">Selecciona una especialidad</option>';
-    MEDISYS_CONFIG.ESPECIALIDADES.forEach((e) => {
+  function populateEspecialidades() {
+    els.especialidadSelect.innerHTML = "";
+    MEDISYS_CONFIG.ESPECIALIDADES.forEach((esp) => {
       const opt = document.createElement("option");
-      opt.value = e.id;
-      opt.textContent = e.nombre;
-      els.selEspecialidad.appendChild(opt);
+      opt.value = esp.id;
+      opt.textContent = esp.nombre;
+      els.especialidadSelect.appendChild(opt);
     });
   }
 
-  function initFechas() {
-    const hoy = MediSysValidators.getTodayISO();
-    const max = MediSysValidators.addDaysISO(hoy, MEDISYS_CONFIG.MAX_DAYS_AHEAD);
-    els.inputFecha.min = hoy;
-    els.inputFecha.max = max;
-    els.inputFecha.value = hoy;
-    els.rangoInfo.textContent = `Rango habilitado: ${hoy} hasta ${max}.`;
-  }
+  async function renderSlots() {
+    const espId = els.especialidadSelect.value;
+    const fecha = els.fechaInput.value;
+    selectedHora = "";
+    els.slotsGrid.innerHTML = `<p class="col-span-3 text-xs text-slate-400">Cargando horarios...</p>`;
 
-  function renderHorarios() {
-    const espId = els.selEspecialidad.value;
-    const fecha = els.inputFecha.value;
-    els.inputHora.value = "";
-    els.gridHorarios.innerHTML = "";
+    const occupied = await MediSysStore.getOccupiedSlots(espId, fecha);
+    els.slotsGrid.innerHTML = "";
 
-    const ocupados = espId && fecha ? MediSysStore.getOccupiedSlots(espId, fecha) : [];
-    const total = MEDISYS_CONFIG.BLOQUES_HORARIOS.length;
-    els.resumenCupos.textContent = espId && fecha
-      ? `${total - ocupados.length} de ${total} bloques disponibles`
-      : "Selecciona especialidad y fecha";
-
-    MEDISYS_CONFIG.BLOQUES_HORARIOS.forEach((hora) => {
-      const ocupado = Boolean(espId && fecha && ocupados.includes(hora));
+    MEDISYS_CONFIG.HORARIOS_BASE.forEach((hora) => {
+      const isBusy = occupied.includes(hora);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.disabled = ocupado;
-      btn.className = `slot-btn ${ocupado ? "slot-btn--occupied" : "slot-btn--available"}`;
-      btn.textContent = ocupado ? `${hora} · Ocupado` : `${hora} · Libre`;
+      btn.textContent = hora;
+      btn.disabled = isBusy;
+      btn.className = isBusy
+        ? "py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-400 line-through border border-slate-200 cursor-not-allowed"
+        : "py-2 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-300 hover:border-teal-600 cursor-pointer transition";
 
-      if (!ocupado) {
+      if (!isBusy) {
         btn.addEventListener("click", () => {
-          els.inputHora.value = hora;
-          els.gridHorarios.querySelectorAll(".slot-btn--available").forEach((b) => b.classList.remove("slot-btn--selected"));
-          btn.classList.add("slot-btn--selected");
+          selectedHora = hora;
+          Array.from(els.slotsGrid.children).forEach((el) => {
+            if (!el.disabled) {
+              el.className = "py-2 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-300 hover:border-teal-600 cursor-pointer transition";
+            }
+          });
+          btn.className = "py-2 rounded-lg text-xs font-bold bg-teal-700 text-white border border-teal-700 shadow-xs cursor-pointer";
         });
       }
-      els.gridHorarios.appendChild(btn);
+
+      els.slotsGrid.appendChild(btn);
     });
   }
 
-  function renderMisCitas() {
-    const session = MediSysAuth.getSession();
-    const sessionDoc = MediSysValidators.normalizeDocument(session?.documento || "");
-    const mias = MediSysStore.listCitas("TODOS").filter(
-      (c) => getCitaDocumento(c) === sessionDoc
-    );
-    els.misCitasLista.innerHTML = "";
+  async function openHistoryModal(citaId) {
+    const cita = await MediSysStore.getCitaHistory(citaId);
+    if (!cita) return;
 
-    if (!mias.length) {
-      els.misCitasLista.innerHTML = '<p class="text-sm text-slate-400 p-6 bg-slate-50 rounded-xl border text-center">No tienes citas registradas en tu cuenta.</p>';
+    els.modalTitle.textContent = `Trazabilidad · ${cita.codigo}`;
+    els.modalTimeline.innerHTML = "";
+
+    cita.historial.forEach((item) => {
+      const div = document.createElement("div");
+      div.className = "p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1";
+      const fechaStr = new Date(item.fecha).toLocaleString("es-CO");
+      div.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-teal-900">${item.estadoNuevo}</span>
+          <span class="text-slate-400">${fechaStr}</span>
+        </div>
+        <p class="text-slate-700">${item.observacion}</p>
+        <p class="text-slate-400">Responsable: ${item.actor}</p>
+      `;
+      els.modalTimeline.appendChild(div);
+    });
+
+    els.historyModal.classList.remove("hidden");
+  }
+
+  async function renderPaciente() {
+    const session = MediSysAuth.getSession();
+    els.pacienteCitasLista.innerHTML = `<p class="text-sm text-slate-400">Cargando tus citas...</p>`;
+
+    const citas = await MediSysStore.listCitasByPaciente(session.documento);
+    els.pacienteCitasLista.innerHTML = "";
+
+    if (!citas.length) {
+      els.pacienteCitasLista.innerHTML = `<p class="text-sm text-slate-400 p-6 bg-slate-50 rounded-xl border text-center">Aún no tienes citas médicas registradas.</p>`;
       return;
     }
 
-    mias.forEach((cita) => {
+    citas.forEach((cita) => {
       const card = document.createElement("div");
-      card.className = "p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3 vista-animada";
-      const head = document.createElement("div");
-      head.className = "flex flex-wrap items-center justify-between gap-2";
+      card.className = "p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3";
 
       const info = document.createElement("div");
-      info.innerHTML = `<span class="font-mono font-bold text-teal-900">${cita.codigo}</span> · <strong>${cita.especialidadNombre || cita.especialidadId || ""}</strong> (${cita.fecha} · ${cita.hora}) — <span class="font-semibold">${cita.estado}</span>`;
-      head.appendChild(info);
+      info.innerHTML = `
+        <div class="flex items-center gap-2 mb-1">
+          <span class="font-mono font-bold text-teal-900 text-sm">${cita.codigo}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeClass(cita.estado)}">${cita.estado}</span>
+        </div>
+        <p class="text-sm font-semibold text-slate-800">${cita.especialidadNombre}</p>
+        <p class="text-xs text-slate-500">Fecha: ${cita.fecha} · Hora: ${cita.hora}</p>
+      `;
+      card.appendChild(info);
 
-      if (MediSysValidators.canTransition(cita.estado, MEDISYS_CONFIG.ESTADOS.CANCELADA)) {
-        const btnC = document.createElement("button");
-        btnC.type = "button";
-        btnC.textContent = "Cancelar cita";
-        btnC.className = "bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer";
-        btnC.addEventListener("click", () => {
-          const res = MediSysStore.cancelByPatient(cita.codigo, sessionDoc, "Cancelada por el paciente");
+      const actions = document.createElement("div");
+      actions.className = "flex items-center gap-2";
+
+      const btnHist = document.createElement("button");
+      btnHist.type = "button";
+      btnHist.textContent = "Historial";
+      btnHist.className = "px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-100 cursor-pointer";
+      btnHist.addEventListener("click", () => openHistoryModal(cita.id));
+      actions.appendChild(btnHist);
+
+      if (cita.estado === "Pendiente" || cita.estado === "Confirmada") {
+        const btnCancel = document.createElement("button");
+        btnCancel.type = "button";
+        btnCancel.textContent = "Cancelar";
+        btnCancel.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer";
+        btnCancel.addEventListener("click", async () => {
+          const res = await MediSysStore.transitionState(
+            cita.id,
+            "Cancelada",
+            `${session.nombre} (Paciente)`,
+            "Cancelada por el paciente."
+          );
           if (!res.ok) return showAlert(res.error, "error");
-          showAlert("Cita cancelada y horario liberado.", "success");
-          renderMisCitas();
+          showAlert(`Cita ${cita.codigo} cancelada.`, "info");
+          await renderPaciente();
+          await renderSlots();
         });
-        head.appendChild(btnC);
+        actions.appendChild(btnCancel);
       }
 
-      const hist = document.createElement("ul");
-      hist.className = "text-xs text-slate-600 space-y-1 border-t border-slate-200 pt-2";
-      (cita.historial || []).forEach((h) => {
-        const li = document.createElement("li");
-        li.textContent = `${h.estadoAnterior ? h.estadoAnterior + " → " : ""}${h.estadoNuevo} · ${h.observacion} (${h.actor})`;
-        hist.appendChild(li);
-      });
-
-      card.appendChild(head);
-      card.appendChild(hist);
-      els.misCitasLista.appendChild(card);
+      card.appendChild(actions);
+      els.pacienteCitasLista.appendChild(card);
     });
   }
 
- function renderMedico() {
-  const session = MediSysAuth.getSession();
-  const espNombre = session.especialidadNombre || "Medicina General";
-  const espId = session.especialidadId || "";
-  els.medicoSubtitulo.textContent = `Especialidad asignada: ${espNombre} · ${session.nombre}`;
+  async function renderMedico() {
+    const session = MediSysAuth.getSession();
+    const espNombre = session.especialidadNombre || "Medicina General";
+    const espId = session.especialidadId || "";
+    els.medicoSubtitulo.textContent = `Especialidad asignada: ${espNombre} · ${session.nombre}`;
+    els.medicoCitasLista.innerHTML = `<p class="text-sm text-slate-400">Cargando agenda médica...</p>`;
 
-  const norm = (v) => String(v || "").trim().toLowerCase();
-  const targetId = norm(espId);
-  const targetNom = norm(espNombre);
+    const norm = (v) => String(v || "").trim().toLowerCase();
+    const targetId = norm(espId);
+    const targetNom = norm(espNombre);
 
-  const citas = MediSysStore.listCitas("TODOS").filter((c) => {
-    if (c.estado === "Cancelada") return false;
-    const cId = norm(c.especialidadId || c.especialidad);
-    const cNom = norm(c.especialidadNombre);
-    return (
-      (targetId && cId === targetId) ||
-      (targetNom && (cNom === targetNom || cId === targetNom)) ||
-      (targetNom.includes("general") && (cNom.includes("general") || cId.includes("general")))
-    );
-  });
-
-  els.medicoCitasLista.innerHTML = "";
-
-  if (!citas.length) {
-    els.medicoCitasLista.innerHTML = `<p class="text-sm text-slate-400 p-6 bg-slate-50 rounded-xl border text-center">No hay citas activas en ${espNombre} por ahora.</p>`;
-    return;
-  }
-
-  citas.forEach((cita) => {
-    const card = document.createElement("div");
-    card.className = "p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-4";
-
-    const left = document.createElement("div");
-    left.innerHTML = `<span class="font-mono font-bold text-teal-900">${cita.codigo}</span> · <strong>${getCitaPacienteNombre(cita)}</strong> (Doc: ${getCitaDocumento(cita)}) · ${cita.fecha} ${cita.hora} — <span class="font-semibold">${cita.estado}</span>`;
-    card.appendChild(left);
-
-    if (cita.estado === "Confirmada" || cita.estado === "Pendiente") {
-      const btnAtender = document.createElement("button");
-      btnAtender.type = "button";
-      btnAtender.textContent = cita.estado === "Pendiente" ? "Confirmar cita" : "Marcar Atendida";
-      btnAtender.className = "bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg cursor-pointer";
-      btnAtender.addEventListener("click", () => {
-        const targetState = cita.estado === "Pendiente" ? "Confirmada" : "Atendida";
-        const res = MediSysStore.transitionState(
-          cita.id,
-          targetState,
-          `Médico (${session.nombre})`,
-          `Actualizada por médico a ${targetState}`
-        );
-        if (!res.ok) return showAlert(res.error, "error");
-        showAlert(`Cita ${cita.codigo} actualizada a ${targetState}.`, "success");
-        renderMedico();
-      });
-      card.appendChild(btnAtender);
-    }
-
-    els.medicoCitasLista.appendChild(card);
-  });
-}
-
-  function renderAdmin() {
-    const todas = MediSysStore.listCitas("TODOS");
-    els.metricasAdmin.innerHTML = "";
-    [
-      { label: "Total", val: todas.length },
-      { label: "Pendientes", val: todas.filter((c) => c.estado === "Pendiente").length },
-      { label: "Confirmadas", val: todas.filter((c) => c.estado === "Confirmada").length },
-      { label: "Canceladas", val: todas.filter((c) => c.estado === "Cancelada").length }
-    ].forEach((m) => {
-      const d = document.createElement("div");
-      d.className = "p-4 rounded-xl bg-slate-50 border border-slate-200";
-      d.innerHTML = `<p class="text-xs text-slate-500">${m.label}</p><p class="text-2xl font-bold text-slate-900 mt-1">${m.val}</p>`;
-      els.metricasAdmin.appendChild(d);
+    const todas = await MediSysStore.listCitas("TODOS");
+    const citas = todas.filter((c) => {
+      if (c.estado === "Cancelada") return false;
+      const cId = norm(c.especialidadId);
+      const cNom = norm(c.especialidadNombre);
+      return (
+        (targetId && cId === targetId) ||
+        (targetNom && (cNom === targetNom || cId === targetNom)) ||
+        (targetNom.includes("general") && (cNom.includes("general") || cId.includes("general")))
+      );
     });
 
-    const filtradas = MediSysStore.listCitas(els.filtroEstado.value);
-    els.adminTablaCuerpo.innerHTML = "";
-    if (!filtradas.length) {
-      els.adminTablaCuerpo.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-slate-400">No hay citas registradas.</td></tr>';
+    els.medicoCitasLista.innerHTML = "";
+
+    if (!citas.length) {
+      els.medicoCitasLista.innerHTML = `<p class="text-sm text-slate-400 p-6 bg-slate-50 rounded-xl border text-center">No hay citas activas en ${espNombre} por ahora.</p>`;
       return;
     }
 
-    filtradas.forEach((cita) => {
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td class="p-3 font-mono font-bold">${cita.codigo}</td>
-        <td class="p-3">${getCitaPacienteNombre(cita)} <span class="text-xs text-slate-400">(${getCitaDocumento(cita)})</span></td>
-        <td class="p-3">${cita.especialidadNombre || cita.especialidadId || ""}</td>
-        <td class="p-3">${cita.fecha} · ${cita.hora}</td>
-        <td class="p-3"><span class="badge"></span></td>
-        <td class="p-3"></td>
+    citas.forEach((cita) => {
+      const card = document.createElement("div");
+      card.className = "p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-4";
+
+      const left = document.createElement("div");
+      left.innerHTML = `
+        <div class="flex items-center gap-2 mb-1">
+          <span class="font-mono font-bold text-teal-900">${cita.codigo}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeClass(cita.estado)}">${cita.estado}</span>
+        </div>
+        <p class="text-sm font-semibold text-slate-800">${cita.pacienteNombre} <span class="font-normal text-slate-500">(Doc: ${cita.documento} · Tel: ${cita.telefono})</span></p>
+        <p class="text-xs text-slate-500">Fecha: ${cita.fecha} · Hora: ${cita.hora}</p>
       `;
-      applyBadge(tr.querySelector(".badge"), cita.estado);
-      const celdaAcc = tr.lastElementChild;
-      const nexts = MEDISYS_CONFIG.TRANSICIONES_PERMITIDAS[cita.estado] || [];
+      card.appendChild(left);
 
-      if (!nexts.length) {
-        celdaAcc.innerHTML = '<span class="text-xs text-slate-400 italic">Estado final</span>';
-      } else {
-        const sel = document.createElement("select");
-        sel.className = "select-anim rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs";
-        sel.innerHTML = '<option value="">Cambiar estado...</option>' + nexts.map((s) => `<option value="${s}">${s}</option>`).join("");
-        sel.addEventListener("change", () => {
-          if (!sel.value) return;
-          const r = MediSysStore.transitionState(cita.id, sel.value, "Administrador", `Estado actualizado a ${sel.value}`);
-          showAlert(r.ok ? `Cita ${cita.codigo} actualizada a ${sel.value}.` : r.error, r.ok ? "success" : "error");
-          renderAdmin();
+      const right = document.createElement("div");
+      right.className = "flex items-center gap-2";
+
+      const btnHist = document.createElement("button");
+      btnHist.type = "button";
+      btnHist.textContent = "Historial";
+      btnHist.className = "px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-100 cursor-pointer";
+      btnHist.addEventListener("click", () => openHistoryModal(cita.id));
+      right.appendChild(btnHist);
+
+      if (cita.estado === "Confirmada" || cita.estado === "Pendiente") {
+        const btnAtender = document.createElement("button");
+        btnAtender.type = "button";
+        btnAtender.textContent = cita.estado === "Pendiente" ? "Confirmar cita" : "Marcar Atendida";
+        btnAtender.className = "bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg cursor-pointer";
+        btnAtender.addEventListener("click", async () => {
+          const targetState = cita.estado === "Pendiente" ? "Confirmada" : "Atendida";
+          const res = await MediSysStore.transitionState(
+            cita.id,
+            targetState,
+            `Médico (${session.nombre})`,
+            `Actualizada por médico a ${targetState}.`
+          );
+          if (!res.ok) return showAlert(res.error, "error");
+          showAlert(`Cita ${cita.codigo} actualizada a ${targetState}.`, "success");
+          await renderMedico();
         });
-        celdaAcc.appendChild(sel);
-      }
-      els.adminTablaCuerpo.appendChild(tr);
-    });
-  }
-
-  function bindEvents() {
-    els.authTabLogin.addEventListener("click", () => toggleAuthMode("login"));
-    els.authTabRegister.addEventListener("click", () => toggleAuthMode("register"));
-
-    els.formLogin.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      hideAlert();
-      const res = await MediSysAuth.login(
-        els.loginRol.value,
-        els.loginDocumento.value,
-        els.loginPassword.value
-      );
-      if (!res.ok) return showAlert(res.error, "error");
-      els.loginPassword.value = "";
-      showAlert(`Bienvenido, ${res.session.nombre}.`, "success");
-      syncUIWithSession();
-    });
-
-    els.formRegister.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      hideAlert();
-      const res = await MediSysAuth.registerPaciente({
-        nombre: els.regNombre.value,
-        documento: els.regDocumento.value,
-        telefono: els.regTelefono.value,
-        password: els.regPassword.value
-      });
-      if (!res.ok) return showAlert(res.error, "error");
-      els.formRegister.reset();
-      showAlert("Cuenta de paciente creada. Sesión iniciada.", "success");
-      syncUIWithSession();
-    });
-
-    els.btnLogout.addEventListener("click", () => {
-      MediSysAuth.logout();
-      els.comprobanteBox.classList.add("hidden");
-      showAlert("Sesión cerrada.", "info");
-      syncUIWithSession();
-    });
-
-    els.navButtons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        hideAlert();
-        switchTab(btn.dataset.tab);
-      });
-    });
-
-    els.selEspecialidad.addEventListener("change", renderHorarios);
-    els.inputFecha.addEventListener("change", renderHorarios);
-    els.filtroEstado.addEventListener("change", renderAdmin);
-
-    els.formAgendar.addEventListener("submit", (e) => {
-      e.preventDefault();
-      hideAlert();
-      const session = MediSysAuth.getSession();
-      if (!session || session.role !== "PACIENTE") {
-        showAlert("Debes iniciar sesión como paciente para agendar una cita.", "error");
-        return syncUIWithSession();
+        right.appendChild(btnAtender);
       }
 
-      const res = MediSysStore.createCita(
-        {
-          especialidadId: els.selEspecialidad.value,
-          fecha: els.inputFecha.value,
-          hora: els.inputHora.value,
-          nombrePaciente: session.nombre,
-          documento: session.documento,
-          telefono: session.telefono
-        },
-        session
-      );
-
-      if (!res.ok) return showAlert(res.error, "error");
-      const { cita } = res;
-      applyBadge(els.compEstado, cita.estado);
-      els.compCodigo.textContent = cita.codigo;
-      els.compDetalle.textContent = `${getCitaPacienteNombre(cita)} (${getCitaDocumento(cita)}) · ${cita.especialidadNombre} · ${cita.fecha} ${cita.hora}`;
-      els.comprobanteBox.classList.remove("hidden");
-      showAlert("Cita registrada correctamente.", "success");
-      renderHorarios();
+      card.appendChild(right);
+      els.medicoCitasLista.appendChild(card);
     });
   }
 
-  async function init() {
-    await MediSysAuth.ensureSeedUsers();
-    initEspecialidades();
-    initFechas();
-    bindEvents();
-    syncUIWithSession();
+  async function renderAdmin() {
+    const session = MediSysAuth.getSession();
+    const stats = await MediSysStore.getStats();
+
+    const kpis = [
+      { label: "Total citas", value: stats.total, color: "text-slate-900" },
+      { label: "Pendientes", value: stats.pendientes, color: "text-amber-600" },
+      { label: "Confirmadas", value: stats.confirmadas, color: "text-sky-600" },
+      { label: "Atendidas", value: stats.atendidas, color: "text-emerald-600" }
+    ];
+
+    els.kpiGrid.innerHTML = "";
+    kpis.forEach((k) => {
+      const box = document.createElement("div");
+      box.className = "bg-white rounded-2xl shadow-sm border border-slate-200 p-4";
+      box.innerHTML = `
+        <p class="text-xs font-semibold text-slate-500">${k.label}</p>
+        <p class="text-2xl font-bold mt-1 ${k.color}">${k.value}</p>
+      `;
+      els.kpiGrid.appendChild(box);
+    });
+
+    const filtro = els.adminFiltroEstado.value;
+    const citas = await MediSysStore.listCitas(filtro);
+    els.adminCitasBody.innerHTML = "";
+
+    if (!citas.length) {
+      els.adminCitasBody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-sm text-slate-400">No hay citas para el filtro seleccionado.</td></tr>`;
+      return;
+    }
+
+    citas.forEach((cita) => {
+      const tr = document.createElement("tr");
+      tr.className = "border-b border-slate-100 text-sm hover:bg-slate-50";
+      tr.innerHTML = `
+        <td class="py-3 px-3 font-mono font-bold text-teal-900">${cita.codigo}</td>
+        <td class="py-3 px-3">
+          <p class="font-semibold text-slate-800">${cita.pacienteNombre}</p>
+          <p class="text-xs text-slate-400">Doc: ${cita.documento}</p>
+        </td>
+        <td class="py-3 px-3">${cita.especialidadNombre}</td>
+        <td class="py-3 px-3">${cita.fecha} · ${cita.hora}</td>
+        <td class="py-3 px-3">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeClass(cita.estado)}">${cita.estado}</span>
+        </td>
+        <td class="py-3 px-3">
+          <div class="flex flex-wrap gap-1.5" data-actions></div>
+        </td>
+      `;
+
+      const actionCell = tr.querySelector("[data-actions]");
+
+      if (cita.estado === "Pendiente") {
+        const btnConf = document.createElement("button");
+        btnConf.type = "button";
+        btnConf.textContent = "Confirmar";
+        btnConf.className = "px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white cursor-pointer";
+        btnConf.addEventListener("click", async () => {
+          const res = await MediSysStore.transitionState(
+            cita.id,
+            "Confirmada",
+            `Admin (${session.nombre})`,
+            "Cita aprobada y confirmada por administración."
+          );
+          if (!res.ok) return showAlert(res.error, "error");
+          showAlert(`Cita ${cita.codigo} confirmada.`, "success");
+          await renderAdmin();
+        });
+        actionCell.appendChild(btnConf);
+      }
+
+      if (cita.estado === "Pendiente" || cita.estado === "Confirmada") {
+        const btnCanc = document.createElement("button");
+        btnCanc.type = "button";
+        btnCanc.textContent = "Cancelar";
+        btnCanc.className = "px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer";
+        btnCanc.addEventListener("click", async () => {
+          const res = await MediSysStore.transitionState(
+            cita.id,
+            "Cancelada",
+            `Admin (${session.nombre})`,
+            "Cita cancelada por administración."
+          );
+          if (!res.ok) return showAlert(res.error, "error");
+          showAlert(`Cita ${cita.codigo} cancelada.`, "info");
+          await renderAdmin();
+        });
+        actionCell.appendChild(btnCanc);
+      }
+
+      const btnHist = document.createElement("button");
+      btnHist.type = "button";
+      btnHist.textContent = "Historial";
+      btnHist.className = "px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-100 cursor-pointer";
+      btnHist.addEventListener("click", () => openHistoryModal(cita.id));
+      actionCell.appendChild(btnHist);
+
+      els.adminCitasBody.appendChild(tr);
+    });
   }
 
-  document.addEventListener("DOMContentLoaded", init);
-})();
+  async function renderWorkspace() {
+    const session = MediSysAuth.getSession();
+    const isAuth = Boolean(session);
+
+    els.authSection.classList.toggle("hidden", isAuth);
+    els.appSection.classList.toggle("hidden", !isAuth);
+    els.sessionBar.classList.toggle("hidden", !isAuth);
+
+    if (!isAuth) return;
+
+    const roleLabel = {
+      PACIENTE: "Paciente",
+      MEDICO: `Médico · ${session.especialidadNombre || "General"}`,
+      ADMIN: "Administrador"
+    };
+
+    els.sessionUserName.textContent = session.nombre;
+    els.sessionUserRole.textContent = roleLabel[session.role] || session.role;
+
+    els.viewPaciente.classList.toggle("hidden", session.role !== MEDISYS_CONFIG.ROLES.PACIENTE);
+    els.viewMedico.classList.toggle("hidden", session.role !== MEDISYS_CONFIG.ROLES.MEDICO);
+    els.viewAdmin.classList.toggle("hidden", session.role !== MEDISYS_CONFIG.ROLES.ADMIN);
+
+    if (session.role === MEDISYS_CONFIG.ROLES.PACIENTE) {
+      await renderSlots();
+      await renderPaciente();
+    } else if (session.role === MEDISYS_CONFIG.ROLES.MEDICO) {
+      await renderMedico();
+    } else if (session.role === MEDISYS_CONFIG.ROLES.ADMIN) {
+      await renderAdmin();
+    }
+  }
+
+  // Eventos iniciales
+  populateEspecialidades();
+  const todayStr = new Date().toISOString().split("T")[0];
+  els.fechaInput.min = todayStr;
+  els.fechaInput.value = todayStr;
+
+  els.tabLogin.addEventListener("click", () => switchAuthTab("login"));
+  els.tabRegister.addEventListener("click", () => switchAuthTab("register"));
+
+  els.loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await MediSysAuth.login({
+      documento: els.loginDocumento.value,
+      password: els.loginPassword.value
+    });
+    if (!res.ok) return showAlert(res.error, "error");
+    els.loginForm.reset();
+    showAlert(`Bienvenido, ${res.user.nombre}.`, "success");
+    await renderWorkspace();
+  });
+
+  els.registerForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await MediSysAuth.registerPaciente({
+      documento: els.regDocumento.value,
+      nombre: els.regNombre.value,
+      telefono: els.regTelefono.value,
+      password: els.regPassword.value
+    });
+    if (!res.ok) return showAlert(res.error, "error");
+    els.registerForm.reset();
+    showAlert(`Cuenta creada correctamente. Bienvenido, ${res.user.nombre}.`, "success");
+    await renderWorkspace();
+  });
+
+  els.btnLogout.addEventListener("click", async () => {
+    MediSysAuth.logout();
+    showAlert("Sesión cerrada correctamente.", "info");
+    await renderWorkspace();
+  });
+
+  els.especialidadSelect.addEventListener("change", renderSlots);
+  els.fechaInput.addEventListener("change", renderSlots);
+
+  els.bookingForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await MediSysStore.createCita({
+      especialidadId: els.especialidadSelect.value,
+      fecha: els.fechaInput.value,
+      hora: selectedHora
+    });
+    if (!res.ok) return showAlert(res.error, "error");
+    showAlert(`Cita ${res.cita.codigo} agendada correctamente en estado Pendiente.`, "success");
+    await renderSlots();
+    await renderPaciente();
+  });
+
+  els.adminFiltroEstado.addEventListener("change", renderAdmin);
+  els.btnCloseModal.addEventListener("click", () => els.historyModal.classList.add("hidden"));
+  els.historyModal.addEventListener("click", (e) => {
+    if (e.target === els.historyModal) els.historyModal.classList.add("hidden");
+  });
+
+  // Inicializar usuarios base en Supabase y renderizar vista
+  await MediSysAuth.ensureSeedUsers();
+  await renderWorkspace();
+});
