@@ -13,6 +13,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     loginDocumento: document.getElementById("loginDocumento"),
     loginPassword: document.getElementById("loginPassword"),
     registerForm: document.getElementById("registerForm"),
+    regRole: document.getElementById("regRole"),
+    regEspecialidadWrap: document.getElementById("regEspecialidadWrap"),
+    regEspecialidad: document.getElementById("regEspecialidad"),
     regDocumento: document.getElementById("regDocumento"),
     regNombre: document.getElementById("regNombre"),
     regTelefono: document.getElementById("regTelefono"),
@@ -83,13 +86,24 @@ document.addEventListener("DOMContentLoaded", async () => {
       : "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-700 cursor-pointer";
   }
 
+  function toggleEspecialidadField() {
+    const isMedico = els.regRole.value === MEDISYS_CONFIG.ROLES.MEDICO;
+    els.regEspecialidadWrap.classList.toggle("hidden", !isMedico);
+  }
+
   function populateEspecialidades() {
     els.especialidadSelect.innerHTML = "";
+    els.regEspecialidad.innerHTML = "";
     MEDISYS_CONFIG.ESPECIALIDADES.forEach((esp) => {
-      const opt = document.createElement("option");
-      opt.value = esp.id;
-      opt.textContent = esp.nombre;
-      els.especialidadSelect.appendChild(opt);
+      const opt1 = document.createElement("option");
+      opt1.value = esp.id;
+      opt1.textContent = esp.nombre;
+      els.especialidadSelect.appendChild(opt1);
+
+      const opt2 = document.createElement("option");
+      opt2.value = esp.id;
+      opt2.textContent = esp.nombre;
+      els.regEspecialidad.appendChild(opt2);
     });
   }
 
@@ -429,14 +443,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // Eventos iniciales
   populateEspecialidades();
+  toggleEspecialidadField();
   const todayStr = new Date().toISOString().split("T")[0];
   els.fechaInput.min = todayStr;
   els.fechaInput.value = todayStr;
 
   els.tabLogin.addEventListener("click", () => switchAuthTab("login"));
   els.tabRegister.addEventListener("click", () => switchAuthTab("register"));
+  els.regRole.addEventListener("change", toggleEspecialidadField);
 
   els.loginForm.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -452,7 +467,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   els.registerForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const res = await MediSysAuth.registerPaciente({
+    const res = await MediSysAuth.createAccount({
+      role: els.regRole.value,
+      especialidadId: els.regEspecialidad.value,
       documento: els.regDocumento.value,
       nombre: els.regNombre.value,
       telefono: els.regTelefono.value,
@@ -460,6 +477,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     if (!res.ok) return showAlert(res.error, "error");
     els.registerForm.reset();
+    toggleEspecialidadField();
     showAlert(`Cuenta creada correctamente. Bienvenido, ${res.user.nombre}.`, "success");
     await renderWorkspace();
   });
@@ -492,7 +510,5 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (e.target === els.historyModal) els.historyModal.classList.add("hidden");
   });
 
-  // Inicializar usuarios base en Supabase y renderizar vista
-  await MediSysAuth.ensureSeedUsers();
   await renderWorkspace();
 });
