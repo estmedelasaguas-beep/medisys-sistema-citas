@@ -49,56 +49,16 @@ const MediSysAuth = (() => {
     localStorage.setItem(MEDISYS_CONFIG.LOCKOUT_KEY, JSON.stringify(all));
   }
 
-  async function ensureSeedUsers() {
-    const { data: existing, error } = await supabaseClient
-      .from("usuarios")
-      .select("documento")
-      .in("documento", ["10000001", "20000001"]);
-
-    if (error) {
-      console.error("Error verificando usuarios semilla:", error);
-      return;
-    }
-
-    const docs = new Set((existing || []).map((u) => u.documento));
-    const toInsert = [];
-
-    if (!docs.has("10000001")) {
-      toInsert.push({
-        documento: "10000001",
-        nombre: "Administrador MediSys",
-        telefono: "3000000001",
-        role: MEDISYS_CONFIG.ROLES.ADMIN,
-        especialidad_id: null,
-        especialidad_nombre: null,
-        password_hash: await hashPassword("Admin2026*")
-      });
-    }
-
-    if (!docs.has("20000001")) {
-      toInsert.push({
-        documento: "20000001",
-        nombre: "Dr. Carlos Mendoza",
-        telefono: "3000000002",
-        role: MEDISYS_CONFIG.ROLES.MEDICO,
-        especialidad_id: "ESP-MG",
-        especialidad_nombre: "Medicina General",
-        password_hash: await hashPassword("Medico2026*")
-      });
-    }
-
-    if (toInsert.length > 0) {
-      await supabaseClient.from("usuarios").insert(toInsert);
-    }
-  }
-
-  async function registerPaciente({ documento, nombre, telefono, password }) {
+  async function createAccount({ documento, nombre, telefono, password, role, especialidadId }) {
     const doc = String(documento || "").trim();
     const nom = String(nombre || "").trim();
     const tel = String(telefono || "").trim();
+    const targetRole = Object.values(MEDISYS_CONFIG.ROLES).includes(role)
+      ? role
+      : MEDISYS_CONFIG.ROLES.PACIENTE;
 
     if (!/^\d{6,12}$/.test(doc)) {
-      return { ok: false, error: "El documento debe contener entre 6 y 12 dígitos numéricos." };
+      return { ok: false, error: "El documento debe contener solo números (6 a 12 dígitos)." };
     }
     if (nom.length < 3) {
       return { ok: false, error: "Ingresa un nombre completo válido." };
@@ -108,6 +68,15 @@ const MediSysAuth = (() => {
     }
     if (String(password || "").length < 8) {
       return { ok: false, error: "La contraseña debe tener al menos 8 caracteres." };
+    }
+
+    let especialidad_id = null;
+    let especialidad_nombre = null;
+
+    if (targetRole === MEDISYS_CONFIG.ROLES.MEDICO) {
+      const espObj = MEDISYS_CONFIG.ESPECIALIDADES.find((e) => e.id === especialidadId) || MEDISYS_CONFIG.ESPECIALIDADES[0];
+      especialidad_id = espObj.id;
+      especialidad_nombre = espObj.nombre;
     }
 
     const { data: exists } = await supabaseClient
@@ -127,14 +96,16 @@ const MediSysAuth = (() => {
         documento: doc,
         nombre: nom,
         telefono: tel,
-        role: MEDISYS_CONFIG.ROLES.PACIENTE,
+        role: targetRole,
+        especialidad_id,
+        especialidad_nombre,
         password_hash
       })
       .select()
       .single();
 
     if (error) {
-      return { ok: false, error: `Error al registrar usuario: ${error.message}` };
+      return { ok: false, error: `Error al crear cuenta: ${error.message}` };
     }
 
     setSession(data);
@@ -183,10 +154,9 @@ const MediSysAuth = (() => {
   }
 
   return {
-    ensureSeedUsers,
     getSession,
     logout,
-    registerPaciente,
+    createAccount,
     login
   };
 })();
