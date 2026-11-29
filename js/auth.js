@@ -1,174 +1,192 @@
 const MediSysAuth = (() => {
-  const KEYS = {
-    USERS: "medisys_users_roles_v2",
-    SESSION: "medisys_session_roles_v2",
-    LOCK: "medisys_lock_roles_v2"
-  };
-  const MAX_ATTEMPTS = 5;
-  const LOCK_MS = 5 * 60 * 1000;
-
   async function hashPassword(plain) {
-    if (!window.crypto || !window.crypto.subtle) {
-      throw new Error("Web Crypto API requiere HTTPS o localhost.");
-    }
-    const buf = await window.crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode("MEDISYS_ROLES_2026:" + plain)
-    );
-    return Array.from(new Uint8Array(buf))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-  }
-
-  function readJSON(key, fallback) {
-    try {
-      const val = JSON.parse(localStorage.getItem(key));
-      return val ?? fallback;
-    } catch {
-      return fallback;
-    }
-  }
-
-  function writeJSON(key, val) {
-    localStorage.setItem(key, JSON.stringify(val));
-  }
-
-  async function ensureSeedUsers() {
-    const users = readJSON(KEYS.USERS, []);
-    const adminHash = await hashPassword("Admin2026*");
-    const medicoHash = await hashPassword("Medico2026*");
-
-    const upsertUser = (seed) => {
-      const idx = users.findIndex((u) => u.documento === seed.documento && u.role === seed.role);
-      if (idx === -1) {
-        users.push(seed);
-      } else {
-        users[idx] = { ...users[idx], ...seed };
-      }
-    };
-
-    upsertUser({
-      id: "ADM-001",
-      documento: "10000001",
-      nombre: "Administrador MediSys",
-      telefono: "3000000001",
-      role: "ADMIN",
-      especialidadId: null,
-      especialidadNombre: null,
-      passwordHash: adminHash
-    });
-
-    upsertUser({
-      id: "MED-001",
-      documento: "20000001",
-      nombre: "Dr. Carlos Mendoza",
-      telefono: "3000000002",
-      role: "MEDICO",
-      especialidadId: "ESP-MG",
-      especialidadNombre: "Medicina General",
-      passwordHash: medicoHash
-    });
-
-    writeJSON(KEYS.USERS, users);
+    const encoder = new TextEncoder();
+    const data = encoder.encode(plain);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
   }
 
   function getSession() {
     try {
-      return JSON.parse(sessionStorage.getItem(KEYS.SESSION)) || null;
+      const raw = sessionStorage.getItem(MEDISYS_CONFIG.SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
   }
 
   function setSession(user) {
-    const session = {
-      userId: user.id,
+    const safeSession = {
+      id: user.id,
       documento: user.documento,
       nombre: user.nombre,
       telefono: user.telefono,
       role: user.role,
-      especialidadId: user.especialidadId || null,
-      especialidadNombre: user.especialidadNombre || null
+      especialidadId: user.especialidad_id || null,
+      especialidadNombre: user.especialidad_nombre || null
     };
-    sessionStorage.setItem(KEYS.SESSION, JSON.stringify(session));
-    return session;
+    sessionStorage.setItem(MEDISYS_CONFIG.SESSION_KEY, JSON.stringify(safeSession));
+    return safeSession;
   }
 
   function logout() {
-    sessionStorage.removeItem(KEYS.SESSION);
+    sessionStorage.removeItem(MEDISYS_CONFIG.SESSION_KEY);
   }
 
-  async function registerPaciente(raw) {
-    await ensureSeedUsers();
-    const check = MediSysValidators.validateRegisterPayload(raw);
-    if (!check.valid) return { ok: false, error: check.error };
-
-    const { nombre, documento, telefono, password } = check.data;
-    const users = readJSON(KEYS.USERS, []);
-    if (users.some((u) => u.documento === documento)) {
-      return { ok: false, error: `Ya existe un usuario registrado con el documento ${documento}.` };
-    }
-
-    const user = {
-      id: "PAC-" + Date.now(),
-      documento,
-      nombre,
-      telefono,
-      role: "PACIENTE",
-      especialidadId: null,
-      especialidadNombre: null,
-      passwordHash: await hashPassword(password)
-    };
-    users.push(user);
-    writeJSON(KEYS.USERS, users);
-    return { ok: true, session: setSession(user) };
-  }
-
-  async function login(roleRaw, documentoRaw, passwordRaw) {
-    await ensureSeedUsers();
-    const lock = readJSON(KEYS.LOCK, { attempts: 0, lockedUntil: 0 });
-    const now = Date.now();
-
-    if (lock.lockedUntil && now < lock.lockedUntil) {
-      const mins = Math.ceil((lock.lockedUntil - now) / 60000);
-      return { ok: false, error: `Acceso bloqueado por seguridad. Intenta en ${mins} min.` };
-    }
-
-    const role = MediSysValidators.sanitizeText(roleRaw || "").toUpperCase();
-    const doc = MediSysValidators.normalizeDocument(documentoRaw || "");
-    const pass = typeof passwordRaw === "string" ? passwordRaw : "";
-
-    if (!["PACIENTE", "MEDICO", "ADMIN"].includes(role)) {
-      return { ok: false, error: "Selecciona un rol válido (Paciente, Médico o Administrador)." };
-    }
-    if (!doc || !pass) {
-      return { ok: false, error: "Ingresa tu número de documento y contraseña." };
-    }
-
-    const users = readJSON(KEYS.USERS, []);
-    const user = users.find((u) => u.documento === doc && u.role === role);
-
+  function getLockoutState(documento) {
     try {
-      const hash = await hashPassword(pass);
-      if (!user || user.passwordHash !== hash) {
-        const attempts = (lock.attempts || 0) + 1;
-        if (attempts >= MAX_ATTEMPTS) {
-          writeJSON(KEYS.LOCK, { attempts: 0, lockedUntil: now + LOCK_MS });
-          return { ok: false, error: "Demasiados intentos fallidos. Bloqueado por 5 minutos." };
-        }
-        writeJSON(KEYS.LOCK, { attempts, lockedUntil: 0 });
+      const all = JSON.parse(localStorage.getItem(MEDISYS_CONFIG.LOCKOUT_KEY) || "{}");
+      return all[documento] || { attempts: 0, lockedUntil: 0 };
+    } catch {
+      return { attempts: 0, lockedUntil: 0 };
+    }
+  }
+
+  function saveLockoutState(documento, state) {
+    const all = JSON.parse(localStorage.getItem(MEDISYS_CONFIG.LOCKOUT_KEY) || "{}");
+    all[documento] = state;
+    localStorage.setItem(MEDISYS_CONFIG.LOCKOUT_KEY, JSON.stringify(all));
+  }
+
+  async function ensureSeedUsers() {
+    const { data: existing, error } = await supabaseClient
+      .from("usuarios")
+      .select("documento")
+      .in("documento", ["10000001", "20000001"]);
+
+    if (error) {
+      console.error("Error verificando usuarios semilla:", error);
+      return;
+    }
+
+    const docs = new Set((existing || []).map((u) => u.documento));
+    const toInsert = [];
+
+    if (!docs.has("10000001")) {
+      toInsert.push({
+        documento: "10000001",
+        nombre: "Administrador MediSys",
+        telefono: "3000000001",
+        role: MEDISYS_CONFIG.ROLES.ADMIN,
+        especialidad_id: null,
+        especialidad_nombre: null,
+        password_hash: await hashPassword("Admin2026*")
+      });
+    }
+
+    if (!docs.has("20000001")) {
+      toInsert.push({
+        documento: "20000001",
+        nombre: "Dr. Carlos Mendoza",
+        telefono: "3000000002",
+        role: MEDISYS_CONFIG.ROLES.MEDICO,
+        especialidad_id: "ESP-MG",
+        especialidad_nombre: "Medicina General",
+        password_hash: await hashPassword("Medico2026*")
+      });
+    }
+
+    if (toInsert.length > 0) {
+      await supabaseClient.from("usuarios").insert(toInsert);
+    }
+  }
+
+  async function registerPaciente({ documento, nombre, telefono, password }) {
+    const doc = String(documento || "").trim();
+    const nom = String(nombre || "").trim();
+    const tel = String(telefono || "").trim();
+
+    if (!/^\d{6,12}$/.test(doc)) {
+      return { ok: false, error: "El documento debe contener entre 6 y 12 dígitos numéricos." };
+    }
+    if (nom.length < 3) {
+      return { ok: false, error: "Ingresa un nombre completo válido." };
+    }
+    if (!/^\d{7,15}$/.test(tel)) {
+      return { ok: false, error: "Ingresa un teléfono numérico válido (7 a 15 dígitos)." };
+    }
+    if (String(password || "").length < 8) {
+      return { ok: false, error: "La contraseña debe tener al menos 8 caracteres." };
+    }
+
+    const { data: exists } = await supabaseClient
+      .from("usuarios")
+      .select("id")
+      .eq("documento", doc)
+      .maybeSingle();
+
+    if (exists) {
+      return { ok: false, error: "Ya existe una cuenta registrada con ese número de documento." };
+    }
+
+    const password_hash = await hashPassword(password);
+    const { data, error } = await supabaseClient
+      .from("usuarios")
+      .insert({
+        documento: doc,
+        nombre: nom,
+        telefono: tel,
+        role: MEDISYS_CONFIG.ROLES.PACIENTE,
+        password_hash
+      })
+      .select()
+      .single();
+
+    if (error) {
+      return { ok: false, error: `Error al registrar usuario: ${error.message}` };
+    }
+
+    setSession(data);
+    return { ok: true, user: getSession() };
+  }
+
+  async function login({ documento, password }) {
+    const doc = String(documento || "").trim();
+    const lock = getLockoutState(doc);
+
+    if (lock.lockedUntil && Date.now() < lock.lockedUntil) {
+      const mins = Math.ceil((lock.lockedUntil - Date.now()) / 60000);
+      return { ok: false, error: `Cuenta bloqueada temporalmente. Intenta de nuevo en ${mins} minuto(s).` };
+    }
+
+    const { data: user, error } = await supabaseClient
+      .from("usuarios")
+      .select("*")
+      .eq("documento", doc)
+      .maybeSingle();
+
+    if (error) {
+      return { ok: false, error: `Error de conexión con la base de datos: ${error.message}` };
+    }
+
+    const inputHash = await hashPassword(password || "");
+    if (!user || user.password_hash !== inputHash) {
+      const nextAttempts = (lock.attempts || 0) + 1;
+      if (nextAttempts >= MEDISYS_CONFIG.MAX_FAILED_ATTEMPTS) {
+        saveLockoutState(doc, {
+          attempts: 0,
+          lockedUntil: Date.now() + MEDISYS_CONFIG.LOCKOUT_MINUTES * 60000
+        });
         return {
           ok: false,
-          error: `Documento, rol o contraseña incorrectos (intento ${attempts} de ${MAX_ATTEMPTS}).`
+          error: `Demasiados intentos fallidos. Cuenta bloqueada por ${MEDISYS_CONFIG.LOCKOUT_MINUTES} minutos.`
         };
       }
-
-      writeJSON(KEYS.LOCK, { attempts: 0, lockedUntil: 0 });
-      return { ok: true, session: setSession(user) };
-    } catch (err) {
-      return { ok: false, error: err.message || "Error al verificar credenciales." };
+      saveLockoutState(doc, { attempts: nextAttempts, lockedUntil: 0 });
+      return { ok: false, error: "Documento o contraseña incorrectos." };
     }
+
+    saveLockoutState(doc, { attempts: 0, lockedUntil: 0 });
+    setSession(user);
+    return { ok: true, user: getSession() };
   }
 
-  return { ensureSeedUsers, getSession, logout, registerPaciente, login };
+  return {
+    ensureSeedUsers,
+    getSession,
+    logout,
+    registerPaciente,
+    login
+  };
 })();
