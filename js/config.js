@@ -1,60 +1,30 @@
+const SUPABASE_URL = "https://kotuwnysxtsmpgaonwus.supabase.co";
+const SUPABASE_ANON_KEY = "PEGA_AQUI_TU_ANON_KEY";
 
-const MEDISYS_CONFIG = Object.freeze({
-  STORAGE_KEY: "medisys_citas_v2",
-  USERS_STORAGE_KEY: "medisys_users_v2",
-  SESSION_STORAGE_KEY: "medisys_session_v2",
-  LOCKOUT_STORAGE_KEY: "medisys_lockout_v2",
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  ROLES: Object.freeze({
-    PACIENTE: "PACIENTE",
-    ADMIN: "ADMIN"
-  }),
-
-  MAX_LOGIN_ATTEMPTS: 5,
+const MEDISYS_CONFIG = {
+  SESSION_KEY: "medisys_session_v2",
+  LOCKOUT_KEY: "medisys_lockout_v2",
+  MAX_FAILED_ATTEMPTS: 5,
   LOCKOUT_MINUTES: 5,
-
-  CODE_PREFIX: "MED-",
-  CODE_LENGTH: 8,
-  MAX_DAYS_AHEAD: 60,
-  MIN_NAME_LENGTH: 4,
-  MAX_NAME_LENGTH: 120,
-  MIN_DOC_DIGITS: 6,
-  MAX_DOC_DIGITS: 15,
-  MIN_PHONE_DIGITS: 7,
-  MAX_PHONE_DIGITS: 15,
-
-  ESPECIALIDADES: Object.freeze([
+  ROLES: {
+    PACIENTE: "PACIENTE",
+    MEDICO: "MEDICO",
+    ADMIN: "ADMIN"
+  },
+  ESPECIALIDADES: [
     { id: "ESP-MG", nombre: "Medicina General" },
-    { id: "ESP-OD", nombre: "Odontología" },
-    { id: "ESP-PD", nombre: "Pediatría" },
-    { id: "ESP-OP", nombre: "Optometría" },
-    { id: "ESP-PS", nombre: "Psicología" }
-  ]),
-
-  BLOQUES_HORARIOS: Object.freeze([
-    "08:00",
-    "09:00",
-    "10:00",
-    "11:00",
-    "14:00",
-    "15:00",
-    "16:00",
-    "17:00"
-  ]),
-
-  ESTADOS: Object.freeze({
-    PENDIENTE: "Pendiente",
-    CONFIRMADA: "Confirmada",
-    ATENDIDA: "Atendida",
-    CANCELADA: "Cancelada"
-  }),
-
-  ESTADOS_ACTIVOS: Object.freeze(["Pendiente", "Confirmada"]),
-
-  TRANSICIONES_PERMITIDAS: Object.freeze({
-    Pendiente: ["Confirmada", "Cancelada"],
-    Confirmada: ["Atendida", "Cancelada"],
-    Atendida: [],
-    Cancelada: []
-  })
-});
+    { id: "ESP-PED", nombre: "Pediatría" },
+    { id: "ESP-CAR", nombre: "Cardiología" },
+    { id: "ESP-DER", nombre: "Dermatología" },
+    { id: "ESP-GIN", nombre: "Ginecología" }
+  ],
+  HORARIOS_BASE: [
+    "08:00", "08:30", "09:00", "09:30",
+    "10:00", "10:30", "11:00", "11:30",
+    "14:00", "14:30", "15:00", "15:30",
+    "16:00", "16:30"
+  ],
+  ESTADOS: ["Pendiente", "Confirmada", "Atendida", "Cancelada"]
+};
